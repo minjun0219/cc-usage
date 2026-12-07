@@ -217,6 +217,8 @@ cc-usage doctor
 
 `token:` 줄이 ok면 할 일이 없습니다. 못 읽으면 `keychain 후보` 목록에서 맞는 항목을 골라 `keychainService`에 넣으세요. 처음 접근 시 keychain 허용 창이 뜰 수 있습니다.
 
+진단을 다른 세션이나 머신에 넘기려면 `cc-usage doctor --report`를 씁니다. 같은 내용에 버전·macOS·세션 환경 변수(`CLAUDE_CONFIG_DIR`, `USER`가 있는지)를 붙여 `~/.cache/cc-usage/report-<시각>.md`(0600)로 남기고 경로만 출력합니다. 계정 이메일은 `a***@도메인`, 홈 경로는 `~`, 사용자명은 `<사용자명>`, session id는 `<session>`으로 가립니다. token 값은 doctor가 처음부터 찍지 않습니다.
+
 `과금:` 줄이 판정과 근거를 보여 줍니다. `API 과금 세션 — 한도 표시 없음 (<.claude.json> 에 oauthAccount 없음 · <settings.json> 에 env.ANTHROPIC_API_KEY)`이면 이 세션은 한도를 그리지 않습니다. 그때는 `token:` 줄도 `(API 과금 세션 — 찾지 않았다)`로 나오며 고칠 것이 없습니다. 로그인 기록이 있으면 `구독으로 본다 (<파일> 에 oauthAccount 있음)`으로 나옵니다. 계정 파일을 못 읽으면 statusline이 남긴 계정 캐시를 근거로 씁니다. key 값은 출력하지 않습니다.
 
 ### 3. 필드 검증 (처음 한 번)
@@ -250,7 +252,7 @@ rate limit이 낮으니 반복 실행은 피하세요.
 cc-usage statusline [--source auto|stdin|api|none]
 cc-usage refresh          # statusline 이 detached 로 띄운다
 cc-usage probe
-cc-usage doctor [--session ID]
+cc-usage doctor [--session ID] [--report]
 cc-usage config
 cc-usage update [--check]
 cc-usage version
@@ -259,7 +261,7 @@ cc-usage version
 - `cc-usage --help`: 명령 목록 + 설정 파일 경로 + `extraCommands` 사용법
 - `cc-usage <명령> --help`: 명령별 도움말 (지금은 `statusline`만 따로 있고 나머지는 전체 도움말)
 - `cc-usage config`: 설정 파일 경로와 전체 필드 (이 README의 필드 표와 같은 내용)
-- `cc-usage doctor`: 설정·계정·과금 판정(API 과금 세션인지와 그 근거)·token·cache·keychain과 `extraCommands` 항목별 실행 결과
+- `cc-usage doctor`: 설정·계정·과금 판정(API 과금 세션인지와 그 근거)·token·cache·keychain과 `extraCommands` 항목별 실행 결과. `--report`면 개인 정보를 가린 Markdown 파일로 남깁니다
 
 statusline은 stdout이 pipe라 `tput`·ioctl로 터미널 폭을 알 수 없습니다. Claude Code가 `COLUMNS`·`LINES`를 넣어 주므로 그 값을 읽습니다. 표시 폭은 ANSI를 제거하고 한글·이모지를 2칸으로 세어 계산합니다. wcwidth 크레이트 없이 필요한 구간만 담은 근사입니다(`src/statusline/width.rs`).
 

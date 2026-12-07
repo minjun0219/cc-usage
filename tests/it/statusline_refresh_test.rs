@@ -560,6 +560,43 @@ fn doctor_reports_what_statusline_would_do() {
     assert!(out.contains("크레딧:        꺼짐 (usage.json)\n"), "{out}");
 }
 
+/// `doctor --report` — 화면에는 경로만, 파일(0600)에는 가린 doctor 출력과 실행 환경. token 값은 어디에도 없다.
+#[test]
+fn doctor_report_writes_a_masked_markdown_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = Home::new(
+        Some(EMAIL),
+        serde_json::json!({"source": "api", "tokenEnv": "CC_USAGE_TEST_TOKEN"}),
+    );
+    let (code, out, err) = home.run(
+        "http://127.0.0.1:1/usage",
+        &TOKEN_ENV,
+        &["doctor", "--report", "--session", "s-secret-1"],
+    );
+    assert_eq!(code, 0, "{err}");
+    let want = home.path.join(".cache/cc-usage/report-20260916-074000.md");
+    assert_eq!(out, format!("{}\n", want.display()));
+    let mode = std::fs::metadata(&want).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+
+    let report = std::fs::read_to_string(&want).unwrap();
+    for wanted in [
+        "# cc-usage 진단 보고서",
+        "- USER: 없음",
+        "```text\nkeychain",
+        "계정:          a***@example.com",
+        "config:        ~/config.json",
+        "token:         ok (source=env:CC_USAGE_TEST_TOKEN",
+    ] {
+        assert!(report.contains(wanted), "{wanted:?} 가 없다:\n{report}");
+    }
+    let home_dir = home.path.display().to_string();
+    for leaked in [EMAIL, home_dir.as_str(), "s-secret-1", "tok-123"] {
+        assert!(!report.contains(leaked), "{leaked:?} 가 남았다:\n{report}");
+    }
+    assert!(report.ends_with("```\n"), "{report}");
+}
+
 /// 비기본 설정 폴더 세션은 그 폴더의 keychain 이름과 credentials 를 본다. 만료된 토큰은 이유와 출처를 함께.
 #[test]
 fn doctor_shows_the_session_dirs_keychain_and_expired_tokens() {
