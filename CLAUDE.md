@@ -104,6 +104,14 @@ token이 새로 발급되는 부작용이 있다.
 > **이후 (2026-10-06, rocky 에서 실측).** 접미사는 `sha256(CLAUDE_CONFIG_DIR 값)` 앞 8자리다(Claude Code 2.1.289).
 > 지금 코드는 이 규칙으로 찾는다(`claude_account::keychain_service`). 아래 "건너뛴다" 는 Go 판의 동작이다. keychain token 이
 > 만료됐고 파일 token 이 유효하면 파일이 이긴다(낡은 keychain 항목이 실측으로 있었다).
+>
+> **이후 (2026-12-07, Claude Code 2.1.337).** 같은 service 에 account 만 다른 항목이 둘 있을 수 있다. Claude Code 는
+> `acct=<사용자명>` 항목을 읽고 갱신하는데, `acct="unknown"` 항목이 12-04 뒤로 낡은 채 남아 `-a` 없는 조회가 그쪽을
+> 돌려줬다(사흘 동안 `oauth token expired`). 그래서 Claude Code 와 같은 account 로 먼저 찾고, **그 항목이 없을 때만**(`security`
+> 종료 코드 44) account 없이 찾는다 — 마감·잠긴 keychain 에서는 넘어가지 않는다(`claude_account::keychain_lookups`).
+> account 규칙은 바이너리에서 읽었다: `USER`, 비었으면 로그인 이름, `[A-Za-z0-9._-]` 밖이거나 없으면 `claude-code-user`
+> (`claude_account::keychain_account`). `USER` 가 없는 세션에서도 account 없이 찾지 않는 이유다. `doctor` 의 `keychain:` 줄에
+> 찾는 account 가 나온다.
 
 **규칙을 몰라도 막히지 않는다.** `cc-usage doctor`가 실제 keychain을 조회해 후보를 전부 나열하므로,
 보고 `keychainService`에 적으면 된다. 규칙을 추론해 자동으로 고르려 들지 않는다.

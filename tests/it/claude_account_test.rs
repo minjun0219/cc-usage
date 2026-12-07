@@ -101,6 +101,54 @@ fn cache_dirs_split_by_config_dir_and_account() {
 }
 
 #[test]
+fn keychain_account_follows_claude_codes_rule() {
+    // USER, 비었으면 로그인 이름.
+    assert_eq!(keychain_account(Some("me"), Some("login")), "me");
+    assert_eq!(keychain_account(None, Some("login")), "login");
+    assert_eq!(keychain_account(Some(""), Some("login")), "login");
+    assert_eq!(keychain_account(Some("a.b_c-1"), None), "a.b_c-1");
+    // 허용 밖 글자가 있거나 둘 다 없으면 claude-code-user — USER 가 허용 밖이어도 로그인 이름으로 넘어가지 않는다.
+    assert_eq!(
+        keychain_account(Some("a b"), Some("login")),
+        KEYCHAIN_FALLBACK_ACCOUNT
+    );
+    assert_eq!(
+        keychain_account(Some("민준"), None),
+        KEYCHAIN_FALLBACK_ACCOUNT
+    );
+    assert_eq!(keychain_account(None, Some("")), KEYCHAIN_FALLBACK_ACCOUNT);
+    assert_eq!(keychain_account(None, None), KEYCHAIN_FALLBACK_ACCOUNT);
+}
+
+#[test]
+fn keychain_lookup_reads_the_accounts_item_before_any_item_of_the_service() {
+    let service = DEFAULT_KEYCHAIN_SERVICE;
+    let argv = |args: &[&str]| args.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+    // 같은 service 에 account 만 다른 낡은 항목이 있어도 Claude Code 가 갱신하는 account 항목을 먼저 읽는다.
+    assert_eq!(
+        keychain_lookups(service, "me"),
+        [
+            argv(&[
+                "/usr/bin/security",
+                "find-generic-password",
+                "-a",
+                "me",
+                "-s",
+                service,
+                "-w"
+            ]),
+            argv(&[
+                "/usr/bin/security",
+                "find-generic-password",
+                "-s",
+                service,
+                "-w"
+            ]),
+        ]
+    );
+}
+
+#[test]
 fn keychain_name_follows_claude_codes_rule_and_the_setting_stays_in_its_dir() {
     let default = Path::new("/home/me/.claude");
     let work = Path::new("/home/me/work");

@@ -67,15 +67,17 @@ pub fn doctor(
             println!("과금:          {}", verdict.describe());
             let settings_dir = claude_account::config_dir(None, cfg.config_dir.as_deref(), home);
             let env_dir = std::env::var("CLAUDE_CONFIG_DIR").ok();
+            // account 도 함께 — 같은 이름에 account 만 다른 항목이 있으면 어느 쪽을 읽는지가 갈린다.
             println!(
-                "keychain:      {}",
+                "keychain:      {} (acct={})",
                 claude_account::keychain_service(
                     cfg.keychain_service.as_deref(),
                     &settings_dir,
                     &slot.config_dir,
                     env_dir.as_deref(),
                     home,
-                )
+                ),
+                crate::statusline_refresh::keychain_account(),
             );
             println!(
                 "creds file:    {}",
