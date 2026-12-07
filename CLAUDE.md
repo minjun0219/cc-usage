@@ -22,7 +22,7 @@ src/statusline/           순수 렌더: full(줄) · width(표시 폭) · git(p
 src/commands.rs           `statusline` 을 그리는 배선
 src/statusline_cache.rs   cache 파일 읽고 쓰기(account/state/usage.json, 0600, atomic)
 src/statusline_refresh.rs usage API 1회 조회(detached, flock, backoff), token 찾기(read-only)
-src/statusline_doctor.rs  probe · doctor
+src/statusline_doctor.rs  probe · doctor(`--report` 는 가린 Markdown 파일로)
 src/bounded.rs            마감 있는 하위 프로세스(그룹째 kill) — git 과 extraCommands
 src/update.rs             `update` — 소스 체크아웃에서 pull → cargo test → release 빌드 → 설치
 tests/it/                 통합 테스트(실행 파일 하나 — 새 파일은 tests/it/main.rs 에 mod 로 단다)

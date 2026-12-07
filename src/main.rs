@@ -61,15 +61,17 @@ fn run(cmd: &str, args: &[String]) -> Result<(), String> {
         }
         "doctor" => {
             // `--session-id` 는 Go 판의 이름 — 습관대로 불러도 된다.
-            let flags = Flags::parse(args, &["session", "session-id"], &[])?;
+            let flags = Flags::parse(args, &["session", "session-id"], &["report"])?;
             let session = flags.value("session").or(flags.value("session-id"));
             let path = config::path().unwrap_or_default();
-            statusline_doctor::doctor(
-                &config::load_user(),
-                &path,
-                session,
-                commands::statusline_now(),
-            )
+            let (cfg, now) = (config::load_user(), commands::statusline_now());
+            // --report: 화면 대신 가린 Markdown 파일로 — 경로만 찍는다.
+            if flags.switch("report") {
+                let file = statusline_doctor::report(&cfg, &path, session, now, cc_usage::VERSION)?;
+                println!("{}", file.display());
+                return Ok(());
+            }
+            statusline_doctor::doctor(&cfg, &path, session, now)
         }
         "config" => {
             Flags::parse(args, &[], &[])?.no_positionals("config")?;

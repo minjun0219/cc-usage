@@ -259,7 +259,7 @@ pub(crate) fn keychain_account() -> String {
 }
 
 /// 로그인 이름 — `getpwuid_r(geteuid())`, Node 의 `os.userInfo()` 가 읽는 자리. 못 얻으면 `None`.
-fn login_name() -> Option<String> {
+pub(crate) fn login_name() -> Option<String> {
     let mut buf = vec![0 as libc::c_char; 4096];
     // SAFETY: passwd 는 C 구조체라 0 으로 채워도 유효하다. getpwuid_r 는 buf 안에만 문자열을 쓰고, 성공하면 result 가
     // &pwd 를 가리킨다 — pw_name 은 buf 를 가리키므로 buf 가 살아 있는 동안만 읽는다.

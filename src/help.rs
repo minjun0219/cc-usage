@@ -9,8 +9,9 @@ pub const USAGE: &str = "cc-usage — Claude Code statusline
   cc-usage statusline [--source S]
                                statusLine command (stdin JSON → stdout)
   cc-usage probe               usage API 원본 응답 출력 (필드 확인용)
-  cc-usage doctor [--session ID]
+  cc-usage doctor [--session ID] [--report]
                                설정·계정·token·cache·keychain 후보·extraCommands 진단
+                               (--report: 개인 정보를 가린 Markdown 파일로 남기고 경로만 출력)
   cc-usage config              설정 파일 경로와 전체 필드
   cc-usage update [--check]    소스를 받아 다시 설치 (--check: 뒤처졌는지만 확인)
   cc-usage version

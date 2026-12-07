@@ -1,6 +1,7 @@
 //! doctor 가 쓰는 조각 — keychain 후보 고르기와 extra 명령 한 번의 결과(statusline 과 같은 경로).
 
 use cc_usage::statusline::extra::{ExtraCommand, Probe, Vars};
+use cc_usage::statusline_doctor::{macos_version_from, mask, mask_email, Masks};
 
 #[test]
 fn keychain_candidates_are_claude_code_items_with_account_and_mtime() {
@@ -102,4 +103,35 @@ fn run_extra_tells_why_a_line_did_not_attach() {
         matches!(&held, Probe::Failed { error, .. } if error.contains("붙잡고")),
         "{held:?}"
     );
+}
+
+#[test]
+fn report_masks_only_known_values() {
+    let masks = Masks {
+        emails: vec!["alice@example.com".into()],
+        home: Some("/Users/alice".into()),
+        users: vec!["alice".into(), "alice".into(), "claude-code-user".into()],
+        session: Some("s-123".into()),
+    };
+    let text = "계정: alice@example.com\n\
+                config: /Users/alice/.config/cc-usage/config.json\n\
+                keychain: Claude Code-credentials (acct=alice)\n\
+                후보: (acct=unknown) (acct=claude-code-user)\n\
+                session_id=s-123 malice alice_x alice-x\n";
+    assert_eq!(
+        mask(text, &masks),
+        "계정: a***@example.com\n\
+         config: ~/.config/cc-usage/config.json\n\
+         keychain: Claude Code-credentials (acct=<사용자명>)\n\
+         후보: (acct=unknown) (acct=claude-code-user)\n\
+         session_id=<session> malice alice_x <사용자명>-x\n"
+    );
+    assert_eq!(mask_email("no-at-sign"), "***");
+}
+
+#[test]
+fn report_reads_the_macos_version() {
+    let plist = "<dict>\n\t<key>ProductName</key>\n\t<string>macOS</string>\n\t<key>ProductVersion</key>\n\t<string>27.2</string>\n</dict>";
+    assert_eq!(macos_version_from(plist).as_deref(), Some("27.2"));
+    assert_eq!(macos_version_from("<dict></dict>"), None);
 }
