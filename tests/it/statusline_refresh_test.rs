@@ -552,7 +552,8 @@ fn doctor_reports_what_statusline_would_do() {
         &TOKEN_ENV,
         &["doctor", "--session", "s-1"],
     );
-    assert!(out.contains("session_id=s-1"), "{out}");
+    assert!(out.contains("session_id=있음"), "{out}");
+    assert!(!out.contains("session_id=s-1"), "{out}");
     assert!(
         out.contains("  [2] tool {{session_id}}\n      = tool s-1\n"),
         "{out}"
