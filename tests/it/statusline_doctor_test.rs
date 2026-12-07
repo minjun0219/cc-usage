@@ -3,17 +3,48 @@
 use cc_usage::statusline::extra::{ExtraCommand, Probe, Vars};
 
 #[test]
-fn keychain_candidates_are_claude_code_services_in_order() {
+fn keychain_candidates_are_claude_code_items_with_account_and_mtime() {
     let dump = r#"keychain: "/Users/x/Library/Keychains/login.keychain-db"
-    "svce"<blob>="Claude Code-credentials-abc"
-    "svce"<blob>="Slack Safe Storage"
+class: "genp"
+attributes:
+    "acct"<blob>="x"
+    "mdat"<timedate>=0x32303236313230373033343930385A00  "20261207034908Z\000"
     "svce"<blob>="Claude Code-credentials"
-    "svce"<blob>="Claude Code-credentials-abc"
+keychain: "/Users/x/Library/Keychains/login.keychain-db"
+class: "genp"
+attributes:
     "acct"<blob>="Claude Code-credentials-zzz"
+    "svce"<blob>="Slack Safe Storage"
+keychain: "/Users/x/Library/Keychains/login.keychain-db"
+class: "genp"
+attributes:
+    "acct"<blob>="unknown"
+    "mdat"<timedate>=0x32303236313230343031303230335A00  "20261204010203Z\000"
+    "svce"<blob>="Claude Code-credentials"
+keychain: "/Users/x/Library/Keychains/login.keychain-db"
+class: "genp"
+attributes:
+    "acct"<blob>=<NULL>
+    "svce"<blob>="Claude Code-credentials-abc"
+keychain: "/Users/x/Library/Keychains/login.keychain-db"
+class: "genp"
+attributes:
+    "acct"<blob>="x"
+    "mdat"<timedate>=0x32303236313230373033343930385A00  "20261207034908Z\000"
+    "svce"<blob>="Claude Code-credentials"
 "#;
+    let items: Vec<String> = cc_usage::statusline_doctor::keychain_items_from(dump)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    // 같은 이름이라도 account 가 다르면 따로 — 낡은 항목이 어느 쪽인지 수정 시각으로 가른다. 이름·account 가 같으면 한 번.
     assert_eq!(
-        cc_usage::statusline_doctor::keychain_services_from(dump),
-        ["Claude Code-credentials-abc", "Claude Code-credentials"]
+        items,
+        [
+            "Claude Code-credentials (acct=x, 2026-12-07 03:49Z)",
+            "Claude Code-credentials (acct=unknown, 2026-12-04 01:02Z)",
+            "Claude Code-credentials-abc (acct=(없음), ?)",
+        ]
     );
 }
 

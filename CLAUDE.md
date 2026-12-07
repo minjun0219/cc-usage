@@ -113,7 +113,8 @@ token이 새로 발급되는 부작용이 있다.
 > (`claude_account::keychain_account`). `USER` 가 없는 세션에서도 account 없이 찾지 않는 이유다. `doctor` 의 `keychain:` 줄에
 > 찾는 account 가 나온다.
 
-**규칙을 몰라도 막히지 않는다.** `cc-usage doctor`가 실제 keychain을 조회해 후보를 전부 나열하므로,
+**규칙을 몰라도 막히지 않는다.** `cc-usage doctor`가 실제 keychain을 조회해 후보를 전부 나열하므로(항목마다 `acct`·수정 시각 —
+같은 이름에 account 만 다른 낡은 항목도 여기서 가른다),
 보고 `keychainService`에 적으면 된다. 규칙을 추론해 자동으로 고르려 들지 않는다.
 틀린 추론으로 다른 계정의 token을 가져오는 것보다 사용자가 보고 고르는 편이 낫다.
 

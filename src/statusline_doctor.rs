@@ -40,8 +40,11 @@ pub fn doctor(
     now: DateTime<Utc>,
 ) -> Result<(), String> {
     if cfg!(target_os = "macos") {
-        if let Some(services) = keychain_services() {
-            println!("keychain 후보:  {}", services.join(", "));
+        if let Some(items) = keychain_items() {
+            println!("keychain 후보:  {}개 (acct · 수정 시각 UTC)", items.len());
+            for item in &items {
+                println!("  {item}");
+            }
         }
     }
     println!("config:        {}", config_path.display());
@@ -301,27 +304,88 @@ fn print_extras(cfg: &StatuslineConfig, session: Option<&str>) {
     }
 }
 
-/// keychain 에서 Claude Code 토큰처럼 보이는 항목 이름들 — `security dump-keychain` 을 `-d` 없이 돌려 비밀은 찍지 않는다.
-fn keychain_services() -> Option<Vec<String>> {
+/// keychain 에서 Claude Code 토큰처럼 보이는 항목들 — `security dump-keychain` 을 `-d` 없이 돌려 비밀은 찍지 않는다.
+fn keychain_items() -> Option<Vec<KeychainItem>> {
     let argv = ["/usr/bin/security", "dump-keychain"].map(String::from);
     let out = crate::bounded::run(&argv, std::time::Duration::from_secs(10))?;
-    Some(keychain_services_from(&String::from_utf8_lossy(&out)))
+    Some(keychain_items_from(&String::from_utf8_lossy(&out)))
 }
 
-/// `dump-keychain` 출력 → `"svce"<blob>="Claude Code…"` 의 이름들(처음 나온 순서, 중복 없이).
-pub fn keychain_services_from(dump: &str) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for line in dump.lines() {
-        let Some(name) = line
-            .trim()
-            .strip_prefix(r#""svce"<blob>=""#)
-            .map(|rest| rest.strip_suffix('"').unwrap_or(rest))
-        else {
-            continue;
+/// keychain 항목 하나의 이름·account·수정 시각 — 같은 이름에 account 만 다른 항목이 있으면 이 둘로 가른다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KeychainItem {
+    pub service: String,
+    /// `acct` — 비어 있으면(`<NULL>`) `None`.
+    pub account: Option<String>,
+    /// `mdat` 을 `YYYY-MM-DD HH:MMZ`(UTC)로.
+    pub modified: Option<String>,
+}
+
+impl std::fmt::Display for KeychainItem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let account = self.account.as_deref().unwrap_or("(없음)");
+        let modified = self.modified.as_deref().unwrap_or("?");
+        write!(f, "{} (acct={account}, {modified})", self.service)
+    }
+}
+
+/// `dump-keychain` 출력 → `Claude Code` 로 시작하는 항목들(처음 나온 순서, 같은 이름·account 는 한 번). 항목은 `keychain:`
+/// 줄로 시작하고 속성은 그 아래 들여쓴 줄이다 — `"acct"<blob>="minjun"`, `"mdat"<timedate>=0x…  "20261207034908Z\000"`.
+pub fn keychain_items_from(dump: &str) -> Vec<KeychainItem> {
+    let mut out: Vec<KeychainItem> = Vec::new();
+    let mut push = |service: Option<String>, account: Option<String>, modified: Option<String>| {
+        let Some(service) = service.filter(|s| s.starts_with("Claude Code")) else {
+            return;
         };
-        if name.starts_with("Claude Code") && !out.iter().any(|n| n == name) {
-            out.push(name.to_string());
+        if !out
+            .iter()
+            .any(|i| i.service == service && i.account == account)
+        {
+            out.push(KeychainItem {
+                service,
+                account,
+                modified,
+            });
+        }
+    };
+    let (mut service, mut account, mut modified) = (None, None, None);
+    for line in dump.lines() {
+        if line.starts_with("keychain:") {
+            push(service.take(), account.take(), modified.take());
+            continue;
+        }
+        let line = line.trim();
+        if let Some(v) = line.strip_prefix(r#""svce"<blob>="#) {
+            service = attribute_text(v);
+        } else if let Some(v) = line.strip_prefix(r#""acct"<blob>="#) {
+            account = attribute_text(v);
+        } else if let Some(v) = line.strip_prefix(r#""mdat"<timedate>="#) {
+            modified = attribute_text(v).and_then(|t| timedate(&t));
         }
     }
+    push(service, account, modified);
     out
+}
+
+/// 속성 값의 글자 — `"x"` 는 그대로, `0x…  "x"` 꼴(찍을 수 없는 바이트가 섞인 값)은 따옴표 안, `<NULL>` 은 `None`.
+fn attribute_text(value: &str) -> Option<String> {
+    let start = value.find('"')?;
+    let quoted = &value[start + 1..];
+    let text = quoted.strip_suffix('"').unwrap_or(quoted);
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+/// `20261207034908Z\000` → `2026-12-07 03:49Z`.
+fn timedate(raw: &str) -> Option<String> {
+    let d = raw
+        .get(..12)
+        .filter(|d| d.bytes().all(|b| b.is_ascii_digit()))?;
+    Some(format!(
+        "{}-{}-{} {}:{}Z",
+        &d[..4],
+        &d[4..6],
+        &d[6..8],
+        &d[8..10],
+        &d[10..12]
+    ))
 }
