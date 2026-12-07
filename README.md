@@ -95,7 +95,7 @@ claude
 CLAUDE_CONFIG_DIR=~/.claude-work claude
 ```
 
-keychain 항목 이름도 Claude Code 규칙(`CLAUDE_CONFIG_DIR`이 있으면 `Claude Code-credentials-<sha256(값) 앞 8자리>`)으로 찾습니다(2026-10-06 실측). 설정의 `keychainService`·`credentialsFile`은 `configDir`(기본 `~/.claude`) 세션에만 씁니다 — 다른 폴더의 세션에 쓰면 다른 계정의 token을 집기 때문입니다.
+keychain 항목 이름도 Claude Code 규칙(`CLAUDE_CONFIG_DIR`이 있으면 `Claude Code-credentials-<sha256(값) 앞 8자리>`)으로 찾습니다(2026-10-06 실측). 같은 이름에 account만 다른 항목이 여럿이면 Claude Code와 같은 account(`USER`, 없으면 로그인 이름) 항목을 먼저 읽습니다. 그 항목이 아예 없을 때만 account 없이 찾습니다. 설정의 `keychainService`·`credentialsFile`은 `configDir`(기본 `~/.claude`) 세션에만 씁니다 — 다른 폴더의 세션에 쓰면 다른 계정의 token을 집기 때문입니다.
 
 설정 자체를 머신마다 다르게 두려면 `CC_USAGE_CONFIG`로 다른 파일을 가리킵니다.
 

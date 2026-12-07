@@ -582,7 +582,7 @@ fn doctor_shows_the_session_dirs_keychain_and_expired_tokens() {
         &home.path,
     );
     assert!(
-        out.contains(&format!("keychain:      {derived}\n")),
+        out.contains(&format!("keychain:      {derived} (acct=")),
         "{out}"
     );
     assert!(

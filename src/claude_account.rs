@@ -221,6 +221,48 @@ pub fn keychain_service(
     }
 }
 
+/// account 를 정하지 못할 때 Claude Code 가 keychain 항목에 다는 이름.
+pub const KEYCHAIN_FALLBACK_ACCOUNT: &str = "claude-code-user";
+
+/// Claude Code 가 keychain 항목을 읽고 쓸 때 다는 account(`acct`). Claude Code 2.1.337 의 규칙을 그대로 따른다(바이너리에서
+/// 확인): `USER`, 비었으면 로그인 이름(Node 의 `os.userInfo().username`). 고른 값에 `[A-Za-z0-9._-]` 밖의 글자가 있거나 둘 다
+/// 없으면 `claude-code-user` — `USER` 가 허용 밖이어도 로그인 이름으로 넘어가지 않는다(Claude Code 도 넘어가지 않는다).
+///
+/// `USER` 가 없는 세션(launchd 아래 등)에서도 Claude Code 는 로그인 이름으로 찾는다. 그래서 cc-usage 도 account 없이 찾지 않고
+/// 같은 이름을 만든다 — account 없이 찾으면 낡은 다른 항목을 집는다(아래 `keychain_lookups`).
+pub fn keychain_account(env_user: Option<&str>, login: Option<&str>) -> String {
+    let allowed = |n: &str| {
+        !n.is_empty()
+            && n.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+    };
+    match env_user.filter(|u| !u.is_empty()).or(login) {
+        Some(name) if allowed(name) => name.to_string(),
+        _ => KEYCHAIN_FALLBACK_ACCOUNT.to_string(),
+    }
+}
+
+/// keychain 조회 명령 두 개 — `account` 항목을 먼저, **그 항목이 없을 때만**(`security` 가 44 로 끝날 때) account 없이.
+/// Claude Code 는 항목을 (service, account)로 읽고 쓴다. 같은 service 에 account 만 다른 항목이 남아 있으면 `-a` 없는 조회가
+/// 그쪽을 먼저 돌려줄 수 있다 — 실측 2026-12-07(Claude Code 2.1.337): `acct="unknown"` 항목이 12-04 뒤로 갱신되지 않은 채
+/// 남아, Claude Code 가 `acct=<사용자명>` 항목을 계속 갱신하는 동안 cc-usage 는 만료된 쪽만 읽어 사흘 동안 `oauth token
+/// expired` 로 실패했다. 두 번째 조회는 예전 Claude Code 가 다른 account 로 쓴 항목만 남은 설치를 위해 둔다.
+pub fn keychain_lookups(service: &str, account: &str) -> [Vec<String>; 2] {
+    let lookup = |account: Option<&str>| {
+        let mut argv = vec!["/usr/bin/security", "find-generic-password"];
+        if let Some(account) = account {
+            argv.extend(["-a", account]);
+        }
+        argv.extend(["-s", service, "-w"]);
+        argv.into_iter().map(String::from).collect::<Vec<_>>()
+    };
+    [lookup(Some(account)), lookup(None)]
+}
+
+/// `security find-generic-password` 가 "그런 항목 없음"(errSecItemNotFound)으로 끝날 때의 종료 코드. Claude Code 도 이 코드만
+/// 항목 없음으로 본다 — 잠긴 keychain·마감·접근 거절에서는 다음 조회로 넘어가지 않는다(넘어가면 낡은 항목을 집을 수 있다).
+pub const KEYCHAIN_NOT_FOUND_EXIT: i32 = 44;
+
 /// 토큰 파일 — 설정값(`credentialsFile`)은 그 설정이 가리키는 폴더의 세션에만, 그 밖에서는 `<config_dir>/.credentials.json`.
 pub fn credentials_file(
     configured: Option<&str>,

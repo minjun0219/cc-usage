@@ -233,17 +233,54 @@ pub(crate) fn find_token(
     Err(format!("token not found ({})", errors.join("; ")))
 }
 
+/// account 항목을 먼저, 그 항목이 없을 때만 account 없이 — 순서와 이유는 `claude_account::keychain_lookups`.
 fn from_keychain(service: &str) -> Result<OauthToken, String> {
-    let argv = [
-        "/usr/bin/security",
-        "find-generic-password",
-        "-s",
-        service,
-        "-w",
-    ]
-    .map(String::from);
-    let out = crate::bounded::run(&argv, KEYCHAIN_TIMEOUT).ok_or("not found")?;
-    claude_account::parse_token(&String::from_utf8_lossy(&out))
+    use crate::bounded::Outcome;
+    let not_found = format!("exit status {}", claude_account::KEYCHAIN_NOT_FOUND_EXIT); // `bounded` 의 Failed.status 꼴
+    for argv in claude_account::keychain_lookups(service, &keychain_account()) {
+        match crate::bounded::run_detailed(&argv, KEYCHAIN_TIMEOUT).0 {
+            Outcome::Ok(out) => return claude_account::parse_token(&String::from_utf8_lossy(&out)),
+            Outcome::Failed { status, .. } if status == not_found => continue,
+            Outcome::Failed { status, .. } => return Err(status),
+            Outcome::Timeout => return Err("timed out".into()),
+            Outcome::HeldPipes => return Err("held pipes".into()),
+            Outcome::NotFound(e) | Outcome::SpawnError(e) => return Err(e),
+        }
+    }
+    Err("not found".into())
+}
+
+/// 이 프로세스가 keychain 을 찾을 account — `USER` 와 로그인 이름으로 `claude_account::keychain_account`.
+pub(crate) fn keychain_account() -> String {
+    claude_account::keychain_account(
+        std::env::var("USER").ok().as_deref(),
+        login_name().as_deref(),
+    )
+}
+
+/// 로그인 이름 — `getpwuid_r(geteuid())`, Node 의 `os.userInfo()` 가 읽는 자리. 못 얻으면 `None`.
+fn login_name() -> Option<String> {
+    let mut buf = vec![0 as libc::c_char; 4096];
+    // SAFETY: passwd 는 C 구조체라 0 으로 채워도 유효하다. getpwuid_r 는 buf 안에만 문자열을 쓰고, 성공하면 result 가
+    // &pwd 를 가리킨다 — pw_name 은 buf 를 가리키므로 buf 가 살아 있는 동안만 읽는다.
+    unsafe {
+        let mut pwd: libc::passwd = std::mem::zeroed();
+        let mut result: *mut libc::passwd = std::ptr::null_mut();
+        let rc = libc::getpwuid_r(
+            libc::geteuid(),
+            &mut pwd,
+            buf.as_mut_ptr(),
+            buf.len(),
+            &mut result,
+        );
+        if rc != 0 || result.is_null() || pwd.pw_name.is_null() {
+            return None;
+        }
+        std::ffi::CStr::from_ptr(pwd.pw_name)
+            .to_str()
+            .ok()
+            .map(str::to_string)
+    }
 }
 
 fn fetch(token: &str, now: DateTime<Utc>) -> Result<crate::limits::CachedUsage, Failure> {
