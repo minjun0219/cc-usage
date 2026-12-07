@@ -311,10 +311,11 @@ fn print_extras(out: &mut dyn Write, cfg: &StatuslineConfig, session: Option<&st
         .map(|d| d.display().to_string())
         .unwrap_or_default();
     let session_id = session.unwrap_or_default();
+    // 값은 찍지 않는다 — 있는지만. 치환 결과는 placeholder 가 있는 항목의 `=` 줄이 보인다.
     let shown = if session_id.is_empty() {
         "(비어 있음 — --session 으로 채운다)"
     } else {
-        session_id
+        "있음"
     };
     say!(
         out,
