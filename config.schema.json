@@ -17,6 +17,13 @@
       ],
       "description": "한도를 어디서 읽나. stdin = statusline 입력의 rate_limits(Pro/Max) — 한도가 소진되면 크레딧을 보려고 usage API 도 부른다, api = usage API(statusline 이 갱신 프로세스를 detached 로 띄우고 결과는 다음 렌더에 나온다), auto = 최근 6시간 안에 stdin 한도를 봤으면 stdin, 아니면 api, none = 한도를 다루지 않음. 기본 auto. API key 로 도는 세션(설정 폴더의 .claude.json 에 oauthAccount 가 없고 settings.json 에 env.ANTHROPIC_API_KEY 나 apiKeyHelper 가 있음)은 이 값과 무관하게 none 처럼 동작한다."
     },
+    "limitDisplay": {
+      "enum": [
+        "used",
+        "remaining"
+      ],
+      "description": "5h·7d 숫자와 크레딧 금액의 기준. used = 사용률과 쓴 금액, remaining = 남은 비율(100 − 사용률)과 남은 금액(한도 − 사용). 색·7d 표시 임계·경보는 어느 쪽이든 사용률로 판정한다. ctx 는 늘 사용률. 모르는 값은 used. 기본 used."
+    },
     "alertPercent": {
       "type": "number",
       "description": "이 사용률(%)부터 임박 배지. 0 이면 임박 경고를 끄고 소진(100%)만 강조, 0~100 밖도 끈 것. 기본 90."

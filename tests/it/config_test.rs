@@ -29,6 +29,26 @@ fn config_reads_source_and_alert_percent() {
 }
 
 #[test]
+fn config_reads_limit_display_and_defaults_to_used() {
+    use cc_usage::limits::LimitDisplay;
+    let (_dir, path) = write_config(r#"{ "limitDisplay": "remaining" }"#);
+    assert_eq!(load(&path).limits.display, LimitDisplay::Remaining);
+    let (_dir, path) = write_config(r#"{ "limitDisplay": "used" }"#);
+    assert_eq!(load(&path).limits.display, LimitDisplay::Used);
+    // 없거나 모르는 값·타입이 틀린 값은 기본(쓴 양) — 다른 필드는 그대로 읽는다.
+    for raw in [
+        "{}",
+        r#"{ "limitDisplay": "REMAINING" }"#,
+        r#"{ "limitDisplay": true, "alertPercent": 80 }"#,
+    ] {
+        let (_dir, path) = write_config(raw);
+        assert_eq!(load(&path).limits.display, LimitDisplay::Used, "{raw}");
+    }
+    let (_dir, path) = write_config(r#"{ "limitDisplay": 1, "alertPercent": 80 }"#);
+    assert_eq!(load(&path).limits.alert_percent, Some(80.0));
+}
+
+#[test]
 fn config_reads_extra_commands_and_skips_malformed_ones() {
     use cc_usage::statusline::extra::ExtraCommand;
     let (_dir, path) = write_config(

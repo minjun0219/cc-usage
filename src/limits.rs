@@ -67,6 +67,34 @@ pub fn override_source(
     Ok(source)
 }
 
+/// 5h·7d 숫자와 크레딧 금액을 어느 쪽으로 그리나 — `statusline.limitDisplay`. 색은 어느 쪽이든 사용률로 고른다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LimitDisplay {
+    /// 쓴 양 — 창은 사용률, 크레딧은 쓴 금액.
+    #[default]
+    Used,
+    /// 남은 양 — 창은 100 − 사용률, 크레딧은 한도 − 쓴 금액.
+    Remaining,
+}
+
+impl LimitDisplay {
+    /// 모르는 값은 `None`(Option) — 호출자가 기본값으로 둘지 정한다.
+    pub fn parse(v: &str) -> Option<LimitDisplay> {
+        match v {
+            "used" => Some(LimitDisplay::Used),
+            "remaining" => Some(LimitDisplay::Remaining),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LimitDisplay::Used => "used",
+            LimitDisplay::Remaining => "remaining",
+        }
+    }
+}
+
 /// 판정에 쓰는 설정 — 설정 파일 중 이 모듈이 읽는 필드.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LimitsConfig {
@@ -85,6 +113,8 @@ pub struct LimitsConfig {
     pub credit_poll_seconds: Option<u64>,
     /// 크레딧을 안 쓸 때 금액을 옅게, 쓰기 시작하면 원래 색으로 페이드(`creditFade`) — 없으면 켜짐. 끄면 늘 원래 색.
     pub credit_fade: Option<bool>,
+    /// 5h·7d 숫자와 크레딧 금액의 방향(`limitDisplay`) — 기본은 쓴 양.
+    pub display: LimitDisplay,
 }
 
 impl LimitsConfig {
@@ -121,7 +151,7 @@ impl LimitsConfig {
     }
 }
 
-/// 한도 창 하나. `percent` 는 **사용률**(0~100)이다 — 화면은 남은 비율(100 − 사용률)을 낸다.
+/// 한도 창 하나. `percent` 는 **사용률**(0~100)이다 — 화면은 `limitDisplay` 에 따라 사용률이나 남은 비율(100 − 사용률)을 낸다.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Window {
     pub percent: f64,

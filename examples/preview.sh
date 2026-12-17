@@ -37,6 +37,14 @@ cat > "$DIR/config-nobadge.json" <<JSON
  "credentialsFile":"$DIR/absent.json"}
 JSON
 
+# 남은 양 기준(limitDisplay remaining) — 기본(쓴 양)과 같은 상태를 비교하려고 따로 둔다. 배지·캐시는 위 설정과 같다.
+cat > "$DIR/config-remaining.json" <<JSON
+{"source":"stdin", "alertPercent":90, "limitDisplay":"remaining",
+ "keychainService":"cc-usage-preview-absent",
+ "credentialsFile":"$DIR/absent.json",
+ "badges":{"preview@example.com":{"emoji":"🏢"}}}
+JSON
+
 # 캐시는 설정 폴더·계정(이메일)마다 갈린다 — 자리는 doctor 가 실제 동작과 같은 함수로 알려 준다.
 cache_dir() { "$BIN" doctor 2>/dev/null | sed -n 's/^cache dir: *//p'; }
 NOW=$(date +%s)
@@ -71,6 +79,9 @@ show "임박 93% (경보 — 6초간 깜빡임)" \
 
 show "소진 100% + 크레딧 소진 중" \
  "{\"session_id\":\"s\",\"model\":{\"display_name\":\"Opus 5\"},\"workspace\":{\"current_dir\":\"$CWD\"},\"rate_limits\":{\"five_hour\":{\"used_percentage\":100,\"resets_at\":$R5},\"seven_day\":{\"used_percentage\":80,\"resets_at\":$R7}}}"
+
+printf '\n\033[1m── 남은 양 기준 (limitDisplay remaining — 위와 같은 소진 상태)\033[0m\n'
+CC_USAGE_CONFIG="$DIR/config-remaining.json" sh -c "printf '%s' '{\"session_id\":\"s\",\"model\":{\"display_name\":\"Opus 5\"},\"workspace\":{\"current_dir\":\"$CWD\"},\"rate_limits\":{\"five_hour\":{\"used_percentage\":100,\"resets_at\":$R5},\"seven_day\":{\"used_percentage\":80,\"resets_at\":$R7}}}' | $BIN statusline"
 
 show "git repo 밖" \
  "{\"session_id\":\"s\",\"model\":{\"display_name\":\"Opus 5\"},\"workspace\":{\"current_dir\":\"/tmp\"},\"rate_limits\":{\"five_hour\":{\"used_percentage\":30,\"resets_at\":$R5}}}"

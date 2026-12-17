@@ -2,7 +2,7 @@
 //! 다시 그려 `expected.txt` 와 바이트 단위로 비교한다. 처음 골든은 Go 판 cc-usage 에서 떴고 rocky 를 거쳐 지금은 이 레포 출력이 기준이다.
 //!
 //! `case.json`: `why`(무엇을 고정하나) · `now`(RFC3339) · `tz`(`Asia/Seoul`·`UTC`) · `env`(`COLUMNS`·`TERM`·`COLORTERM`·
-//! `NO_COLOR`) · `config`(snake_case — CLI 테스트가 설정 파일의 camelCase 키로 옮긴다) · `stdin`(`{{HOME}}` 자리) · `usage`/`state`
+//! `NO_COLOR`) · `config`(snake_case, `limit_display` 포함 — CLI 테스트가 설정 파일의 camelCase 키로 옮긴다) · `stdin`(`{{HOME}}` 자리) · `usage`/`state`
 //! (그 계정의 캐시에 심을 JSON) · 있으면 `account`(로그인 이메일) · `args` · `sourceEnv` · `repo`(git 세그먼트용 명령).
 //! 새 케이스는 폴더와 `case.json` 을 만들고 `CC_USAGE_UPDATE_GOLDEN=1 cargo test full_replays_goldens` 로
 //! `expected.txt` 를 쓴 뒤 diff 를 눈으로 본다 — 이 파일은 비교만 한다.
@@ -10,8 +10,8 @@
 use std::path::Path;
 
 use cc_usage::limits::{
-    alerts, credits, local_limits, override_source, select, Input, LimitsConfig, Source, StateFile,
-    UsageCache,
+    alerts, credits, local_limits, override_source, select, Input, LimitDisplay, LimitsConfig,
+    Source, StateFile, UsageCache,
 };
 use cc_usage::statusline::full::{abbrev_home, duration, lines, Badge, Style, View};
 use cc_usage::statusline::width::display_width;
@@ -40,6 +40,11 @@ fn render(case: &Value) -> String {
     let cfg = LimitsConfig {
         source,
         alert_percent: case["config"]["alert_percent"].as_f64(),
+        // 없으면 기본(쓴 양) — 설정 파일과 같게 모르는 값도 기본값.
+        display: case["config"]["limit_display"]
+            .as_str()
+            .and_then(LimitDisplay::parse)
+            .unwrap_or_default(),
         // 골든은 크레딧 페이드 없이 뜬 것이다 — 페이드는 `limits_test` 가 따로 본다.
         credit_fade: Some(false),
         ..Default::default()
@@ -97,6 +102,7 @@ fn render(case: &Value) -> String {
         alert,
         credits: selected.map_or_else(Default::default, |_| credits(&cfg, &limits, &cache, now)),
         currency: cfg.currency(),
+        display: cfg.display,
         badge: badge.as_ref(),
         credit_glow: None,
         home: Some(HOME),
@@ -288,6 +294,8 @@ fn credit_amount_fades_from_pale_to_its_usage_color() {
                 ..Default::default()
             },
             currency: "$",
+            // 색만 본다 — 금액 문자열은 처음 뜰 때의 남은 금액으로 둔다.
+            display: LimitDisplay::Remaining,
             home: None,
             dir_link: None,
             project_dir: "",
@@ -426,6 +434,7 @@ fn dir_link_wraps_the_path_in_an_osc8_hyperlink() {
             alert: Default::default(),
             credits: Default::default(),
             currency: "$",
+            display: Default::default(),
             badge: None,
             credit_glow: None,
             home: Some("/home/me"),

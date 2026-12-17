@@ -77,6 +77,13 @@ pub fn from_block(block: &serde_json::Map<String, serde_json::Value>) -> Statusl
     {
         cfg.limits.source = source;
     }
+    if let Some(display) = block
+        .get("limitDisplay")
+        .and_then(|v| v.as_str())
+        .and_then(crate::limits::LimitDisplay::parse)
+    {
+        cfg.limits.display = display;
+    }
     cfg.limits.alert_percent = block.get("alertPercent").and_then(|v| v.as_f64());
     let text = |key: &str| {
         block

@@ -5,7 +5,9 @@ use chrono::{DateTime, Datelike, TimeDelta, TimeZone, Timelike, Utc};
 
 use super::git::GitStatus;
 use super::width::display_width;
-use crate::limits::{Alert, AlertLevel, CreditView, Limits, UsageCache, Window, STALE_AFTER};
+use crate::limits::{
+    Alert, AlertLevel, CreditView, LimitDisplay, Limits, UsageCache, Window, STALE_AFTER,
+};
 
 /// 색을 어디까지 쓰나 — `NO_COLOR` · `COLORTERM` · `TERM` 으로 정한다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -193,6 +195,8 @@ pub struct View<'a> {
     pub credits: CreditView,
     /// 통화 기호.
     pub currency: &'a str,
+    /// 5h·7d 숫자와 크레딧 금액의 방향(`limitDisplay`).
+    pub display: LimitDisplay,
     /// 로그인된 계정의 표시 — `None` 이면 없음(목록에 없는 계정).
     pub badge: Option<&'a Badge>,
     /// 크레딧 금액 색의 진하기(`limits::credit_glow`) — `None` 이면 페이드 없이 원래 색.
@@ -287,7 +291,7 @@ fn credit_standalone(s: &Style, row: &str, credit: &str, sep: &str, badge_width:
     w + RIGHT_MARGIN > s.width
 }
 
-/// 크레딧 줄 — **남은 금액**(한도 − 사용). 한도를 모르면 쓴 금액임을 밝힌다.
+/// 크레딧 줄 — 쓴 금액, `remaining` 이면 남은 금액(한도 − 사용). 괄호는 한도. 한도를 모르면 쓴 금액임을 밝힌다.
 fn credit_line(v: &View, s: &Style) -> String {
     let cv = &v.credits;
     if !cv.show {
@@ -303,8 +307,11 @@ fn credit_line(v: &View, s: &Style) -> String {
     match cv.limit.filter(|l| *l > 0.0) {
         Some(limit) => {
             let tone = s.credit_tone(cv.used / limit * 100.0, v.credit_glow);
-            s.c(&tone, &money(cur, limit - cv.used))
-                + &s.c(DIM, &format!(" ({})", money_short(cur, limit)))
+            let shown = match v.display {
+                LimitDisplay::Used => cv.used,
+                LimitDisplay::Remaining => limit - cv.used,
+            };
+            s.c(&tone, &money(cur, shown)) + &s.c(DIM, &format!(" ({})", money_short(cur, limit)))
         }
         None => s.c(DIM, &money(cur, cv.used)) + &s.c(DIM, " 사용"),
     }
@@ -557,9 +564,13 @@ pub fn abbrev_home(p: &str, home: Option<&str>) -> String {
     }
 }
 
-/// 한도 창 하나 — **남은 비율**(100 − 사용률)과 언제 풀리나. 색은 사용률로 고른다.
+/// 한도 창 하나 — 사용률(`remaining` 이면 남은 비율, 100 − 사용률)과 언제 풀리나. 색은 어느 쪽이든 사용률로 고른다.
 fn window_text<Tz: TimeZone>(name: &str, w: &Window, v: &View, s: &Style, tz: &Tz) -> String {
-    let pct = format!("{:.0}%", 100.0 - w.percent);
+    let shown = match v.display {
+        LimitDisplay::Used => w.percent,
+        LimitDisplay::Remaining => 100.0 - w.percent,
+    };
+    let pct = format!("{shown:.0}%");
     let pct = if v.alert.level == AlertLevel::None || v.alert.window != name {
         s.c(&s.pct_color(w.percent), &pct)
     } else if v.alert.burst && !v.alert.on {

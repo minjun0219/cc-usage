@@ -133,6 +133,7 @@ fn full_replays_goldens() {
             "creditFade": false,
             "source": case["config"]["source"],
             "alertPercent": case["config"]["alert_percent"],
+            "limitDisplay": case["config"]["limit_display"],
             "extraCommands": extra_commands,
             "badges": case["config"]["badges"],
         });
@@ -359,14 +360,14 @@ fn full_keeps_caches_apart_per_config_dir() {
     );
     let stdin = r#"{"model":{"display_name":"M"}}"#;
     let now = [("CC_USAGE_NOW", NOW)];
-    assert_eq!(full_once(home, &now, API_CONFIG, stdin), "M · 5h 58%\n");
+    assert_eq!(full_once(home, &now, API_CONFIG, stdin), "M · 5h 42%\n");
     let work_env = [
         ("CC_USAGE_NOW", NOW),
         ("CLAUDE_CONFIG_DIR", work.to_str().unwrap()),
     ];
     assert_eq!(
         full_once(home, &work_env, API_CONFIG, stdin),
-        "M · 5h 90%\n"
+        "M · 5h 10%\n"
     );
 }
 
@@ -401,24 +402,24 @@ fn full_follows_an_account_switch_inside_one_config_dir() {
     set_email("a@example.com");
     assert_eq!(
         full_once(home, &at("2026-09-16T07:40:00Z"), API_CONFIG, stdin),
-        "M · 5h 58%\n"
+        "M · 5h 42%\n"
     );
     // 전환 직후 — 1분 안이고 한도 숫자도 그대로라 아직 a 의 캐시다.
     set_email("b@example.com");
     assert_eq!(
         full_once(home, &at("2026-09-16T07:40:30Z"), API_CONFIG, stdin),
-        "M · 5h 58%\n"
+        "M · 5h 42%\n"
     );
     // 1분이 지나 다시 읽으면 b 로 갈아탄다.
     assert_eq!(
         full_once(home, &at("2026-09-16T07:41:01Z"), API_CONFIG, stdin),
-        "M · 5h 90%\n"
+        "M · 5h 10%\n"
     );
     // 계정 파일이 깨져 있으면(원자적 재작성 중 등) 계정 캐시를 덮지 않는다 — b 그대로.
     std::fs::write(&account, "{ not json").unwrap();
     assert_eq!(
         full_once(home, &at("2026-09-16T07:43:00Z"), API_CONFIG, stdin),
-        "M · 5h 90%\n"
+        "M · 5h 10%\n"
     );
 }
 
@@ -431,11 +432,11 @@ fn full_records_stdin_limits_for_the_six_hour_fallback() {
     let now = [("CC_USAGE_NOW", NOW)];
     let with =
         r#"{"model":{"display_name":"M"},"rate_limits":{"five_hour":{"used_percentage":30}}}"#;
-    assert_eq!(full_once(home, &now, config, with), "M · 5h 70%\n");
+    assert_eq!(full_once(home, &now, config, with), "M · 5h 30%\n");
     let later = [("CC_USAGE_NOW", "2026-09-16T09:40:00Z")];
     assert_eq!(
         full_once(home, &later, config, r#"{"model":{"display_name":"M"}}"#),
-        "M · 5h 70%\n"
+        "M · 5h 30%\n"
     );
     let bucket = cc_usage::claude_account::cache_bucket(&slot(home, &home.join(".claude")), None);
     let state: serde_json::Value =
@@ -460,9 +461,9 @@ fn full_records_when_an_alert_rose_and_blinks_from_there() {
     let config = r#"{"source":"stdin","keychainService":"cc-usage-test-absent"}"#;
     let hit =
         r#"{"model":{"display_name":"M"},"rate_limits":{"five_hour":{"used_percentage":100}}}"#;
-    // 처음 — 켜진 프레임(배지)이고 시각을 적는다. NO_COLOR 라 배지·굵은 빨강 모두 " 0% ". 크레딧은 같은 줄에 이어진다.
+    // 처음 — 켜진 프레임(배지)이고 시각을 적는다. NO_COLOR 라 배지·굵은 빨강 모두 " 100% ". 크레딧은 같은 줄에 이어진다.
     let first = full_once(home, &[("CC_USAGE_NOW", NOW)], config, hit);
-    assert!(first.starts_with("M · 5h  0%  · "), "{first:?}");
+    assert!(first.starts_with("M · 5h  100%  · "), "{first:?}");
     let bucket = cc_usage::claude_account::cache_bucket(&slot(home, &home.join(".claude")), None);
     let state: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(bucket.join("state.json")).unwrap()).unwrap();
@@ -512,12 +513,12 @@ fn full_fades_the_credit_amount_in_when_credits_start_burning() {
         String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
     };
     // 처음 — 옅은 색(105,149,76)에서 출발하고 시각을 적는다.
-    assert!(render("2026-09-16T07:40:00Z").contains("\x1b[38;2;105;149;76m$38.40"));
+    assert!(render("2026-09-16T07:40:00Z").contains("\x1b[38;2;105;149;76m$11.60"));
     let state: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(bucket.join("state.json")).unwrap()).unwrap();
     assert_eq!(state["credits_spending_at"], "2026-09-16T07:40:00Z");
     // 3초 뒤 — 원래 색(82,170,23).
-    assert!(render("2026-09-16T07:40:03Z").contains("\x1b[38;2;82;170;23m$38.40"));
+    assert!(render("2026-09-16T07:40:03Z").contains("\x1b[38;2;82;170;23m$11.60"));
 }
 
 /// 폴더 아래 파일 전부(상대 경로, 정렬) — 캐시를 건드렸는지 본다.
@@ -578,7 +579,7 @@ fn full_agy_never_touches_the_claude_side() {
         ));
         let out = full_once(home, &[("CC_USAGE_NOW", NOW)], &config, AGY_STDIN);
         assert_eq!(
-            out, "/w\nGemini 3.8 Flash (High) · ctx 12% · 5h 86% (↻09:00)\n",
+            out, "/w\nGemini 3.8 Flash (High) · ctx 12% · 5h 14% (↻09:00)\n",
             "{source}"
         );
         std::thread::sleep(std::time::Duration::from_millis(500));
@@ -866,7 +867,7 @@ fn full_draws_stdin_limits_even_where_an_api_key_is_configured() {
     let with =
         r#"{"model":{"display_name":"M"},"rate_limits":{"five_hour":{"used_percentage":30}}}"#;
     let config = r#"{"source":"auto","keychainService":"cc-usage-test-absent"}"#;
-    assert_eq!(full_once(home, &env, config, with), "M · 5h 70%\n");
+    assert_eq!(full_once(home, &env, config, with), "M · 5h 30%\n");
 }
 
 /// 구독 세션에서 정말 토큰을 못 읽는 경우의 경고는 그대로 남는다 — 로그인 기록(`oauthAccount`)이 있으면 API key 가 설정돼
@@ -970,7 +971,7 @@ fn full_follows_a_switch_between_subscription_and_api_billing() {
     // 1분이 지나 다시 읽으면 그 계정의 한도를 그린다.
     assert_eq!(
         full_once(home, &at("2026-09-16T07:41:01Z"), API_CONFIG, stdin),
-        "M · 5h 58%\n"
+        "M · 5h 42%\n"
     );
     // 다시 로그아웃하고 API key 로 — 1분이 지나 다시 읽으면 조용해진다.
     set_login(false);
