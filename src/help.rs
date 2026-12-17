@@ -83,6 +83,7 @@ pub const FIELDS: &str = r#"필드 (모두 생략 가능, 이름은 rocky.json �
   currency             $               표시 통화 기호
   creditFade           true            안 쓸 때 금액을 옅게, 쓰기 시작하면 3초에 걸쳐 원래 색
   alwaysShowCredits    false           크레딧이 0 이어도 표시
+  limitDisplay         used            5h·7d 숫자와 크레딧 금액 기준: used (쓴 양) / remaining (남은 양)
   alertPercent         90              임박 강조 임계. 0 이면 소진만 강조
   dirLink              –               경로를 OSC 8 링크로 (예: vscode://file{{cwd}})
   badges               –               { "<email>": { "emoji": "…" } 또는 { "glyph": "◆", "color": "blue" } }

@@ -79,6 +79,7 @@ pub fn cmd_statusline(source: Option<&str>, mut cfg: crate::config::StatuslineCo
             ),
             credits: observed.as_ref().map(|o| o.credits).unwrap_or_default(),
             currency: limits_cfg.currency(),
+            display: limits_cfg.display,
             badge,
             credit_glow: observed.as_ref().and_then(|o| o.credit_glow),
             home: home.as_deref(),

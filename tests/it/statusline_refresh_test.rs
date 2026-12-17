@@ -173,10 +173,10 @@ fn refresh_fetches_into_the_logged_in_accounts_cache_and_full_draws_it() {
     let usage = usage_json(&home.bucket(Some(EMAIL)));
     assert_eq!(usage["usage"]["five_hour"]["percent"], 42.0);
     assert_eq!(usage["usage"]["extra"]["used_credits"], 1160.0);
-    // --full 은 갱신을 기다리지 않고 캐시를 그린다 — 크레딧은 남은 금액(5000-1160 cent).
+    // --full 은 갱신을 기다리지 않고 캐시를 그린다 — 크레딧은 쓴 금액(1160 cent).
     assert_eq!(
         home.full(&api.url, &TOKEN_ENV, MODEL_ONLY),
-        "M · 5h 58% (↻09:00) · $38.40 ($50)\n"
+        "M · 5h 42% (↻09:00) · $11.60 ($50)\n"
     );
 }
 
@@ -330,7 +330,7 @@ fn full_spawns_a_detached_refresh_and_the_next_render_draws_it() {
     assert_eq!(state["spawned_at"], NOW);
     assert_eq!(
         home.full(&api.url, &TOKEN_ENV, MODEL_ONLY),
-        "M · 5h 58% (↻09:00) · $38.40 ($50)\n"
+        "M · 5h 42% (↻09:00) · $11.60 ($50)\n"
     );
 }
 
