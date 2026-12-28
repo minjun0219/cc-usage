@@ -74,7 +74,9 @@ cc-usage update --check   # 받지 않고 뒤처졌는지만 본다
 cc-usage update           # fetch → pull --ff-only → cargo test → cargo build --release → 설치
 ```
 
-**자동이 아닙니다.** 직접 실행할 때만 업데이트합니다. 세션 도중에 동작이 조용히 바뀌면 설정에는 옛 플래그가 남아 있는데 바이너리는 그 플래그를 모르는 상태가 됩니다. 실제로 한 번 겪었습니다.
+**기본은 자동이 아닙니다.** 직접 실행할 때만 업데이트합니다. 세션 도중에 동작이 조용히 바뀌면 설정에는 옛 플래그가 남아 있는데 바이너리는 그 플래그를 모르는 상태가 됩니다. 실제로 한 번 겪었습니다.
+
+**`"autoUpdate": true`를 적은 머신만 스스로 업데이트합니다.** statusline이 하루 한 번 `cc-usage update`와 같은 일을 뒤에서 띄우고 기다리지 않습니다. 체크아웃이 `main`일 때만 받고, 시험을 통과해야 설치합니다. 실패하면 쓰던 바이너리를 그대로 두고 하루 뒤에 다시 시도합니다. 마지막 결과는 `cc-usage doctor`의 `autoUpdate:` 줄에 나옵니다. 소스에서 빌드하므로 그 머신에 Rust와 소스 체크아웃이 있어야 합니다.
 
 소스 경로는 빌드한 체크아웃(`CARGO_MANIFEST_DIR`)이 **빌드 시점에 바이너리에 기록됩니다**. 적어 줄 설정이 없습니다.
 
@@ -121,6 +123,7 @@ keychain 항목 이름도 Claude Code 규칙(`CLAUDE_CONFIG_DIR`이 있으면 `C
 | `limitDisplay` | `used` | 5h·7d 숫자와 크레딧 금액의 기준. `used`(쓴 양) / `remaining`(남은 양). 모르는 값은 `used` |
 | `alertPercent` | 90 | 이 %를 넘으면 "임박" 강조. **`0`이면 임박 경고를 끄고** 소진(100%)만 강조 |
 | `dirLink` | – | 경로를 OSC 8 링크로 감쌉니다(예: `vscode://file{{cwd}}`). 터미널에서 Cmd+클릭 |
+| `autoUpdate` | false | 하루 한 번 스스로 업데이트 ([업데이트](#업데이트)) |
 | `extraCommands` | – | 다른 도구의 statusline 줄을 아래에 덧붙임 (아래 참고) |
 
 머신이 여럿이면(회사·집) **각 머신에 `config.json`을 하나씩** 둡니다. 계정 타입이 달라도 `source`만 각자 적으면 됩니다. 회사 Team 계정은 `api`, 집 Pro/Max는 `stdin`입니다. 나머지 설정(색은 코드, 표기는 코드)은 같은 바이너리를 쓰는 한 저절로 같습니다.

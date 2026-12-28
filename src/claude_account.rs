@@ -155,7 +155,7 @@ pub fn cache_slot(cache_root: &Path, config_dir: &Path) -> PathBuf {
 }
 
 /// 캐시 루트 아래 이 실행 파일의 폴더 — `profile::get().cache_dir`(cc-usage 는 `cc-usage`).
-fn app_cache(cache_root: &Path) -> PathBuf {
+pub(crate) fn app_cache(cache_root: &Path) -> PathBuf {
     crate::profile::get()
         .cache_dir
         .iter()

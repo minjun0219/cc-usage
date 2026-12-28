@@ -30,7 +30,14 @@ fn run(cmd: &str, args: &[String]) -> Result<(), String> {
         "statusline" => {
             // statusLine 명령줄이 틀려도 statusline 은 비지 않는다 — 무엇이 틀렸는지 한 줄을 낸다.
             match Flags::parse(args, &["source"], &[]) {
-                Ok(flags) => commands::cmd_statusline(flags.value("source"), config::load_user()),
+                Ok(flags) => {
+                    let cfg = config::load_user();
+                    let auto_update = cfg.auto_update;
+                    commands::cmd_statusline(flags.value("source"), cfg);
+                    if auto_update {
+                        cc_usage::update::spawn_auto_if_due(commands::statusline_now());
+                    }
+                }
                 Err(e) => println!("[cc-usage] {e}"),
             }
             Ok(())
@@ -79,8 +86,12 @@ fn run(cmd: &str, args: &[String]) -> Result<(), String> {
             Ok(())
         }
         "update" => {
-            let flags = Flags::parse(args, &[], &["check"])?;
+            // `--auto` 는 statusline 이 detached 로 띄울 때 쓴다.
+            let flags = Flags::parse(args, &[], &["check", "auto"])?;
             flags.no_positionals("update")?;
+            if flags.switch("auto") {
+                return cc_usage::update::run_auto(commands::statusline_now());
+            }
             cc_usage::update::run(flags.switch("check"))
         }
         "version" | "--version" | "-v" => {

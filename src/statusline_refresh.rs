@@ -92,8 +92,13 @@ pub fn spawn_detached(source: Source) -> bool {
     let mut cmd = std::process::Command::new(exe);
     let profile = crate::profile::get();
     cmd.args(profile.refresh_args)
-        .env(profile.source_env, source.as_str())
-        .stdin(std::process::Stdio::null())
+        .env(profile.source_env, source.as_str());
+    detach(cmd)
+}
+
+/// 새 세션(`setsid`)으로 떼어 띄우고 기다리지 않는다. 입출력은 모두 버린다. 띄우지 못하면 `false`.
+pub(crate) fn detach(mut cmd: std::process::Command) -> bool {
+    cmd.stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
     // SAFETY: fork 와 exec 사이에서 setsid(2) 하나만 부른다 — async-signal-safe 하다.
@@ -364,13 +369,13 @@ fn truncate(s: &str, n: usize) -> String {
     format!("{}…", &s[..s.floor_char_boundary(n)])
 }
 
-/// `refresh.lock` 의 flock — 잡혀 있으면 기다리지 않고 포기한다. 놓는 것은 drop(파일을 닫으면 풀린다).
-struct Lock {
+/// 파일(`refresh.lock` · `update.lock`)의 flock — 잡혀 있으면 기다리지 않고 포기한다. 놓는 것은 drop(파일을 닫으면 풀린다).
+pub(crate) struct Lock {
     _file: std::fs::File,
 }
 
 impl Lock {
-    fn try_acquire(path: &Path) -> Option<Lock> {
+    pub(crate) fn try_acquire(path: &Path) -> Option<Lock> {
         use std::os::fd::AsRawFd;
         use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
         std::fs::DirBuilder::new()

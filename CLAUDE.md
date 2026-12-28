@@ -24,7 +24,7 @@ src/statusline_cache.rs   cache 파일 읽고 쓰기(account/state/usage.json, 0
 src/statusline_refresh.rs usage API 1회 조회(detached, flock, backoff), token 찾기(read-only)
 src/statusline_doctor.rs  probe · doctor(`--report` 는 가린 Markdown 파일로)
 src/bounded.rs            마감 있는 하위 프로세스(그룹째 kill) — git 과 extraCommands
-src/update.rs             `update` — 소스 체크아웃에서 pull → cargo test → release 빌드 → 설치
+src/update.rs             `update` — 소스 체크아웃에서 pull → cargo test → release 빌드 → 설치 (`autoUpdate` 면 하루 한 번 `--auto`)
 tests/it/                 통합 테스트(실행 파일 하나 — 새 파일은 tests/it/main.rs 에 mod 로 단다)
 tests/fixtures/statusline-full/   골든 픽스처 — 출력을 ANSI 까지 고정한다
 config.schema.json        설정 JSON Schema — src/config.rs 와 함께 움직인다
@@ -45,7 +45,7 @@ PR 본문에 적는다.
    로컬 subprocess(`git status`, `extraCommands`)는 **반드시 타임아웃을 걸고** 실행한다. 실패·타임아웃은 그 세그먼트만 생략하고 나머지 줄은 그대로 출력한다.
    `extraCommands`에는 사용자가 network를 쓰는 명령을 넣을 수 있다. 그래서 타임아웃은 반드시 지킬 이 조건의 일부다. 타임아웃은 프로세스 **그룹째** 끊어야 한다. 자식이 stdout을 물려받으면 직접 프로세스만 죽여서는 pipe가 닫히지 않아 그대로 지연이 된다.
    spawn 은 뮤텍스로 한 번에 하나씩 한다 — macOS 에는 `pipe2` 가 없어 동시 spawn 이 파이프 끝을 남의 자식에게 넘길 수 있다.
-2. `usage.json`은 `refresh`만, `state.json`은 `statusline`만 쓴다. writer를 섞지 않는다.
+2. `usage.json`은 `refresh`만, `state.json`은 `statusline`만 쓴다. writer를 섞지 않는다. 자동 업데이트도 같다 — `update-attempt.json`은 `statusline`만, `update-result.json`은 `update --auto`만.
 3. credential 파일과 keychain은 읽기만 한다. token refresh 구현 금지.
 4. 비공식 API 응답의 모든 필드는 optional로 취급한다. 파싱 실패로 statusline이 비면 안 된다.
 5. `guard` 명령은 **아무것도 하지 않고 exit 0** 으로 끝난다(stdout 도 비운다). guard 는 2026-11-16에 뺐지만 예전 설치의
@@ -62,6 +62,10 @@ PR 본문에 적는다.
     건드리지 않고, 계정 파일·`settings.json`·`account.json` 만 읽는다(쓰는 것은 `account.json`). stdin 이 `rate_limits` 를
     주면 구독이다. 판정 조건은 **실측한 신호만** 쓰고 하나만으로 판정하지 않는다 — 구독 세션을 API 과금으로 보면 한도가
     경고 없이 사라진다.
+
+11. 자동 업데이트(`autoUpdate`)는 **기본 꺼짐**이고 cc-usage 실행 파일만 한다(rocky 처럼 라이브러리로 실으면 없다). statusline 은
+    시도를 먼저 적고 떼어 띄울 뿐 기다리지 않는다 — 적지 못했는데 띄우면 렌더마다 시험과 빌드가 돈다. 테스트는
+    `CC_USAGE_UPDATE_REPO`(테스트 전용)와 복사한 바이너리로 돌린다. 둘 중 하나라도 빠지면 이 레포를 pull 하거나 시험 바이너리를 덮는다.
 
 ## 개발
 

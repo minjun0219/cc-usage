@@ -89,6 +89,8 @@ pub const FIELDS: &str = r#"필드 (모두 생략 가능, 이름은 rocky.json �
   badges               –               { "<email>": { "emoji": "…" } 또는 { "glyph": "◆", "color": "blue" } }
                                        로그인된 계정별 머리표
   extraCommands        –               다른 도구의 statusline 줄 (아래)
+  autoUpdate           false           하루 한 번 스스로 업데이트 (main 만, 시험을 통과하면 설치).
+                                       결과는 cc-usage doctor 가 보인다
   스키마: 소스 레포의 config.schema.json
 "#;
 
