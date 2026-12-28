@@ -56,6 +56,10 @@
       "type": "boolean",
       "description": "크레딧이 0 이어도 줄을 낸다. stdin 모드에서는 한도 전에도 usage API 를 부르게 된다. 기본 false."
     },
+    "autoUpdate": {
+      "type": "boolean",
+      "description": "하루 한 번 statusline 이 뒤에서 cc-usage update 를 띄운다. 소스 체크아웃이 main 이고 깨끗할 때만 받고, 시험을 통과해야 설치한다. 결과는 cc-usage doctor 가 보인다. 기본 false."
+    },
     "dirLink": {
       "type": "string",
       "minLength": 1,

@@ -49,6 +49,8 @@ pub struct StatuslineConfig {
     pub badges: std::collections::HashMap<String, crate::statusline::full::Badge>,
     /// 경로를 Cmd+클릭으로 여는 링크 템플릿(`dirLink`, 예: `vscode://file{{cwd}}`). 없으면 링크 없음.
     pub dir_link: Option<String>,
+    /// 하루 한 번 스스로 업데이트한다(`autoUpdate`) — cc-usage 실행 파일만 본다. 기본 꺼짐.
+    pub auto_update: bool,
 }
 
 /// 파일 없음 / 파싱 실패 / 블록 없음 / 모르는 값은 기본값(fail-open). `extraCommands` 에서 모양이 틀린 항목(`command` 가
@@ -127,6 +129,10 @@ pub fn from_block(block: &serde_json::Map<String, serde_json::Value>) -> Statusl
     cfg.limits.credit_fade = block.get("creditFade").and_then(|v| v.as_bool());
     cfg.limits.always_show_credits = block
         .get("alwaysShowCredits")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    cfg.auto_update = block
+        .get("autoUpdate")
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
     let extras = block.get("extraCommands").and_then(|v| v.as_array());

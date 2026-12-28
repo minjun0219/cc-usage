@@ -28,6 +28,21 @@ fn config_reads_source_and_alert_percent() {
     );
 }
 
+/// 켠다고 분명히 적은 것(`true`)만 켜짐이다 — 모르는 값으로 자동 설치를 시작하지 않는다.
+#[test]
+fn config_auto_update_is_off_unless_true() {
+    for (raw, want) in [
+        ("{}", false),
+        (r#"{ "autoUpdate": true }"#, true),
+        (r#"{ "autoUpdate": false }"#, false),
+        (r#"{ "autoUpdate": "true" }"#, false),
+        (r#"{ "autoUpdate": 1 }"#, false),
+    ] {
+        let (_dir, path) = write_config(raw);
+        assert_eq!(load(&path).auto_update, want, "{raw}");
+    }
+}
+
 #[test]
 fn config_reads_limit_display_and_defaults_to_used() {
     use cc_usage::limits::LimitDisplay;

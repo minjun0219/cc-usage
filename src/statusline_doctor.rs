@@ -81,6 +81,12 @@ fn doctor_to(
     }
     say!(out, "config:        {}", config_path.display());
     say!(out, "source:        {}", cfg.limits.source.as_str());
+    #[cfg(feature = "cli")]
+    say!(
+        out,
+        "autoUpdate:    {}",
+        crate::update::auto_status(cfg.auto_update)
+    );
     let slot = Slot::from_env(cfg.config_dir.as_deref());
     let home = std::env::var("HOME").unwrap_or_default();
     let home = Path::new(&home);
