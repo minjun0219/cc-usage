@@ -303,7 +303,7 @@ fn credit_line(v: &View, s: &Style) -> String {
             Some(CreditsDisabled::OutOfCredits) => s.c(DIM, "out of credits"),
             Some(CreditsDisabled::Off) => s.c(DIM, "credits off"),
             Some(CreditsDisabled::Unknown) => s.c(DIM, "no credits"),
-            None => s.c(YELLOW, "한도 소진 · 크레딧 조회 중…"),
+            None => s.c(YELLOW, "checking credits…"),
         };
     }
     let cur = v.currency;
