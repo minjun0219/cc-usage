@@ -89,7 +89,11 @@ PR 본문에 적는다.
 
 **`COLUMNS`·`LINES`는 실제로 온다.** 이 맥의 Ghostty에서 `COLUMNS=127 LINES=72`로 확인했다(`extra_commands`로 환경을 출력해 봤다). statusline은 stdout이 pipe라 `tput`·ioctl로는 폭을 읽지 못한다. 대신 Claude Code가 렌더링 직전에 이 둘을 넣어 준다. 공식 문서에도 명시돼 있다. `LINES`는 아직 쓰지 않는다.
 
-아직 쓰지 않는 필드: `decimal_places` · `currency`("USD") · `spend_limit_reached` · `user_disabled` · `disabled_reason`. 앞 둘은 `credit_divisor`/`currency` 설정을 없앨 근거가 된다.
+아직 쓰지 않는 필드: `decimal_places` · `currency`("USD") · `spend_limit_reached`. 앞 둘은 `credit_divisor`/`currency` 설정을 없앨 근거가 된다.
+
+`disabled_reason` · `user_disabled`는 소진 뒤 크레딧 문구를 고르는 데 쓴다(`limits::CreditsDisabled`): `out of credits`(`out_of_credits`) ·
+`credits off`(`*_level_disabled` 또는 `user_disabled: true`) · `no credits`(이유가 없거나 모르는 값, 이 필드를 담기 전의 캐시). 실측한 이유는
+`out_of_credits`뿐이다. `*_level_disabled`는 Claude Code 2.1.358 바이너리의 문자열이고 usage API가 같은 값을 주는지는 확인하지 못했다.
 
 ## keychain service 이름 (2026-09-19 확인)
 
@@ -186,6 +190,7 @@ OAuth 로그인한 세션(`oauthAccount` 가 생긴다 — 아직 실측하지 �
 
 ## 미확인 사항 (실제 계정으로 검증 필요)
 
+- 크레딧을 설정에서 껐을 때 `extra_usage.disabled_reason` · `user_disabled` 의 실제 값
 - 크레딧으로 넘어간 뒤에도 stdin `rate_limits`가 100%로 유지되는지
 - 구독 계정(Team · 개인)의 `oauthAccount.billingType` 실제 값
 - `CLAUDE_CODE_OAUTH_TOKEN`(`claude setup-token`) 세션이 `oauthAccount` 를 쓰는지, Console OAuth 로그인 세션의 `.claude.json` 모양 (위 "API 과금 세션")

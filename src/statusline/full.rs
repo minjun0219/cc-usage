@@ -6,7 +6,8 @@ use chrono::{DateTime, Datelike, TimeDelta, TimeZone, Timelike, Utc};
 use super::git::GitStatus;
 use super::width::display_width;
 use crate::limits::{
-    Alert, AlertLevel, CreditView, LimitDisplay, Limits, UsageCache, Window, STALE_AFTER,
+    Alert, AlertLevel, CreditView, CreditsDisabled, LimitDisplay, Limits, UsageCache, Window,
+    STALE_AFTER,
 };
 
 /// 색을 어디까지 쓰나 — `NO_COLOR` · `COLORTERM` · `TERM` 으로 정한다.
@@ -298,10 +299,12 @@ fn credit_line(v: &View, s: &Style) -> String {
         return String::new();
     }
     if !cv.enabled {
-        if cv.disabled {
-            return s.c(DIM, "크레딧 비활성 — 한도 reset까지 대기");
-        }
-        return s.c(YELLOW, "한도 소진 · 크레딧 조회 중…");
+        return match cv.disabled {
+            Some(CreditsDisabled::OutOfCredits) => s.c(DIM, "out of credits"),
+            Some(CreditsDisabled::Off) => s.c(DIM, "credits off"),
+            Some(CreditsDisabled::Unknown) => s.c(DIM, "no credits"),
+            None => s.c(YELLOW, "checking credits…"),
+        };
     }
     let cur = v.currency;
     match cv.limit.filter(|l| *l > 0.0) {

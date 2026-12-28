@@ -132,6 +132,15 @@ show "배지 + 경보 (배지와 빨간 배지가 한 줄에)" \
  "{\"session_id\":\"s\",\"model\":{\"display_name\":\"Opus 5\"},\"workspace\":{\"current_dir\":\"$CWD\"},\"rate_limits\":{\"five_hour\":{\"used_percentage\":93,\"resets_at\":$R5}}}"
 
 # 직전 케이스가 남긴 한도 cache 를 지워야 진짜로 "아무것도 없는" 렌더가 된다.
+# 소진 + 크레딧을 못 쓰는 까닭 셋 — 다 씀 / 꺼짐 / 이유 없음.
+for extra in '"disabled_reason":"out_of_credits"' '"user_disabled":true' '"used_credits":0'; do
+	cat > "$CACHE/usage.json" <<JSON
+{"usage":{"fetched_at":"$(date -u -r "$NOW" +%Y-%m-%dT%H:%M:%SZ)","extra":{"enabled":false,$extra}}}
+JSON
+	show "소진 100% + 크레딧 못 씀 ($extra)" \
+	 "{\"session_id\":\"s\",\"model\":{\"display_name\":\"Opus 5\"},\"workspace\":{\"current_dir\":\"/tmp\"},\"rate_limits\":{\"five_hour\":{\"used_percentage\":100,\"resets_at\":$R5}}}"
+done
+
 rm -f "$CACHE/state.json" "$CACHE/usage.json"
 show "배지만 (stdin 도 cache 도 빈 렌더)" \
  "{\"session_id\":\"s\"}"

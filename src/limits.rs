@@ -414,6 +414,11 @@ pub struct ExtraUsage {
     pub monthly_limit: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub utilization: Option<f64>,
+    /// 꺼진 이유 — 이 필드를 모으기 전에 쓴 캐시에는 없다.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disabled_reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user_disabled: Option<bool>,
 }
 
 /// 한도가 처음 소진된 순간의 `used_credits` — "이번 window 에서 쓴 크레딧" 의 기준.
@@ -584,6 +589,9 @@ pub fn parse_usage_response(body: &[u8], now: DateTime<Utc>) -> Result<CachedUsa
         monthly_limit: Option<f64>,
         used_credits: Option<f64>,
         utilization: Option<f64>,
+        // 문구를 고를 때만 쓴다 — 타입이 바뀌어도 한도까지 잃지 않게 느슨하게 읽는다.
+        disabled_reason: Option<serde_json::Value>,
+        user_disabled: Option<serde_json::Value>,
     }
     #[derive(Deserialize)]
     struct Raw {
@@ -611,6 +619,10 @@ pub fn parse_usage_response(body: &[u8], now: DateTime<Utc>) -> Result<CachedUsa
             used_credits: e.used_credits,
             monthly_limit: e.monthly_limit,
             utilization: e.utilization,
+            disabled_reason: e
+                .disabled_reason
+                .and_then(|r| r.as_str().map(str::to_owned)),
+            user_disabled: e.user_disabled.and_then(|d| d.as_bool()),
         }),
     })
 }
@@ -828,13 +840,44 @@ pub fn credit_glow(
     (Some(progress.clamp(0.0, 1.0)), dirty)
 }
 
+/// 크레딧을 쓸 수 없는 까닭 — 응답의 `extra_usage.is_enabled` 가 `false` 일 때.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreditsDisabled {
+    /// 다 썼다.
+    OutOfCredits,
+    /// 설정에서 껐다(본인 또는 조직).
+    Off,
+    /// 이유가 없거나 모르는 값이다 — 소진이나 꺼짐으로 단정하지 않는다.
+    Unknown,
+}
+
+impl CreditsDisabled {
+    /// `None` 은 켜져 있다는 뜻이다. `out_of_credits` 만 실측했고, `*_level_disabled` 는 Claude Code 바이너리에서 읽은 이름이다.
+    fn of(extra: &ExtraUsage) -> Option<Self> {
+        if extra.enabled {
+            return None;
+        }
+        Some(match extra.disabled_reason.as_deref() {
+            Some("out_of_credits") => Self::OutOfCredits,
+            Some(
+                "org_level_disabled"
+                | "org_service_level_disabled"
+                | "seat_tier_level_disabled"
+                | "member_level_disabled",
+            ) => Self::Off,
+            _ if extra.user_disabled == Some(true) => Self::Off,
+            _ => Self::Unknown,
+        })
+    }
+}
+
 /// 크레딧 줄을 그릴 재료. 금액은 `credit_divisor` 로 환산한 값이다.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct CreditView {
     pub show: bool,
     pub enabled: bool,
-    /// 응답이 크레딧이 꺼진 계정이라고 알렸다 — "조회 중" 이 아니라 "비활성" 이다.
-    pub disabled: bool,
+    /// 응답이 크레딧을 쓸 수 없다고 알렸다 — `None` 이면 아직 모른다("조회 중").
+    pub disabled: Option<CreditsDisabled>,
     pub used: f64,
     pub limit: Option<f64>,
     /// 기준선 이후 쓴 크레딧 — 한도가 소진됐을 때만.
@@ -857,7 +900,7 @@ pub fn credits(
         // 한도는 소진됐는데 크레딧을 아직 모른다.
         return CreditView {
             show: hit,
-            disabled: extra.is_some_and(|e| !e.enabled),
+            disabled: extra.and_then(CreditsDisabled::of),
             ..CreditView::default()
         };
     };
@@ -873,7 +916,7 @@ pub fn credits(
     CreditView {
         show: hit || spending || cfg.always_show_credits || used / div > 0.0,
         enabled: true,
-        disabled: false,
+        disabled: None,
         used: used / div,
         limit: extra.monthly_limit.map(|l| l / div),
         spent_window,

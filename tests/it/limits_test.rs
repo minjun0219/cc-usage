@@ -919,6 +919,57 @@ fn source_override_flag_beats_env_beats_config() {
     }
 }
 
+/// 크레딧을 못 쓰는 까닭 — 응답 본문에서 판정까지. 이유가 없거나 모르는 값·타입이면 단정하지 않고, 한도는 그대로 읽는다.
+#[test]
+fn credits_disabled_reason_is_read_from_the_response() {
+    use cc_usage::limits::{credits, parse_usage_response, CreditsDisabled as D};
+    let c = cfg(Source::Stdin, None);
+    for (extra, want) in [
+        (r#""is_enabled":true"#, None),
+        (
+            r#""is_enabled":false,"disabled_reason":"out_of_credits""#,
+            Some(D::OutOfCredits),
+        ),
+        (
+            r#""is_enabled":false,"disabled_reason":"out_of_credits","user_disabled":false"#,
+            Some(D::OutOfCredits),
+        ),
+        (
+            r#""is_enabled":false,"disabled_reason":"org_level_disabled""#,
+            Some(D::Off),
+        ),
+        (
+            r#""is_enabled":false,"disabled_reason":null,"user_disabled":true"#,
+            Some(D::Off),
+        ),
+        (r#""is_enabled":false"#, Some(D::Unknown)),
+        (
+            r#""is_enabled":false,"disabled_reason":"something_new","user_disabled":false"#,
+            Some(D::Unknown),
+        ),
+        (
+            r#""is_enabled":false,"disabled_reason":{"code":1},"user_disabled":"yes""#,
+            Some(D::Unknown),
+        ),
+    ] {
+        let body = format!(r#"{{"five_hour":{{"utilization":100}},"extra_usage":{{{extra}}}}}"#);
+        let usage = parse_usage_response(body.as_bytes(), now()).unwrap();
+        assert_eq!(usage.five_hour.unwrap().percent, 100.0, "{extra}");
+        // 렌더는 캐시 파일을 거쳐 읽는다.
+        let cache = UsageCache {
+            usage: serde_json::from_str(&serde_json::to_string(&usage).unwrap()).unwrap(),
+            ..Default::default()
+        };
+        let lim = Limits {
+            five_hour: usage.five_hour,
+            ..Default::default()
+        };
+        let view = credits(&c, &lim, &cache, now());
+        assert!(view.show, "{extra}");
+        assert_eq!(view.disabled, want, "{extra}");
+    }
+}
+
 fn usage_with_extra(enabled: bool) -> UsageCache {
     UsageCache {
         usage: Some(CachedUsage {
